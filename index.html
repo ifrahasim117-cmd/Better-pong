@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Pong</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #160b2e;
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+}
+
+h1 {
+    color: #ffffff;
+    letter-spacing: 4px;
+    text-shadow: 0 0 12px #a855f7;
+    margin-bottom: 8px;
+}
+
+#score {
+    font-size: 32px;
+    font-weight: bold;
+    margin: 12px;
+}
+
+canvas {
+    width: min(95vw, 800px);
+    height: auto;
+    border: 3px solid #8b5cf6;
+    border-radius: 12px;
+    background: #21103f;
+    box-shadow: 0 0 25px #6d28d9;
+    touch-action: none;
+}
+
+button {
+    margin-top: 18px;
+    padding: 12px 28px;
+    border: none;
+    border-radius: 25px;
+    background: #9333ea;
+    color: white;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+#message {
+    margin-top: 12px;
+    color: #d8b4fe;
+    text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<h1>NEON PONG</h1>
+<div id="score">0 : 0</div>
+
+<canvas id="game" width="800" height="450"></canvas>
+
+<button id="start">START GAME</button>
+<div id="message">Touch and drag your paddle to move it!</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreText = document.getElementById("score");
+const message = document.getElementById("message");
+const startButton = document.getElementById("start");
+
+const W = canvas.width;
+const H = canvas.height;
+
+const paddleWidth = 13;
+const paddleHeight = 90;
+
+let leftY = H / 2 - paddleHeight / 2;
+let rightY = H / 2 - paddleHeight / 2;
+
+let ballX = W / 2;
+let ballY = H / 2;
+let ballDX = 5;
+let ballDY = 3;
+
+let leftScore = 0;
+let rightScore = 0;
+let running = false;
+let animationId = null;
+
+function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Middle line
+    ctx.setLineDash([10, 12]);
+    ctx.strokeStyle = "#7546a8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 0);
+    ctx.lineTo(W / 2, H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Red paddle
+    ctx.fillStyle = "#ff304f";
+    ctx.shadowColor = "#ff304f";
+    ctx.shadowBlur = 18;
+    ctx.fillRect(25, leftY, paddleWidth, paddleHeight);
+
+    // Blue paddle
+    ctx.fillStyle = "#258bff";
+    ctx.shadowColor = "#258bff";
+    ctx.shadowBlur = 18;
+    ctx.fillRect(W - 38, rightY, paddleWidth, paddleHeight);
+
+    // Ball
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.arc(ballX, ballY, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+}
+
+function update() {
+    if (!running) return;
+
+    ballX += ballDX;
+    ballY += ballDY;
+
+    // Top and bottom walls
+    if (ballY < 9 || ballY > H - 9) {
+        ballDY *= -1;
+    }
+
+    // Red paddle collision
+    if (
+        ballDX < 0 &&
+        ballX - 9 <= 38 &&
+        ballX - 9 >= 25 &&
+        ballY >= leftY &&
+        ballY <= leftY + paddleHeight
+    ) {
+        ballDX = Math.abs(ballDX) + 0.2;
+        ballDY += (ballY - (leftY + paddleHeight / 2)) * 0.06;
+    }
+
+    // Blue paddle collision
+    if (
+        ballDX > 0 &&
+        ballX + 9 >= W - 38 &&
+        ballX + 9 <= W - 25 &&
+        ballY >= rightY &&
+        ballY <= rightY + paddleHeight
+    ) {
+        ballDX = -Math.abs(ballDX) - 0.2;
+        ballDY += (ballY - (rightY + paddleHeight / 2)) * 0.06;
+    }
+
+    // Scoring
+    if (ballX < 0) {
+        rightScore++;
+        resetBall();
+    }
+
+    if (ballX > W) {
+        leftScore++;
+        resetBall();
+    }
+
+    scoreText.textContent = leftScore + " : " + rightScore;
+
+    if (leftScore >= 5 || rightScore >= 5) {
+        running = false;
+        startButton.textContent = "PLAY AGAIN";
+        message.textContent =
+            leftScore >= 5 ? "RED WINS!" : "BLUE WINS!";
+        return;
+    }
+
+    draw();
+    animationId = requestAnimationFrame(update);
+}
+
+function resetBall() {
+    ballX = W / 2;
+    ballY = H / 2;
+    ballDX = ballDX > 0 ? -5 : 5;
+    ballDY = Math.random() * 6 - 3;
+    draw();
+}
+
+function startGame() {
+    if (running) return;
+
+    if (leftScore >= 5 || rightScore >= 5) {
+        leftScore = 0;
+        rightScore = 0;
+        scoreText.textContent = "0 : 0";
+        resetBall();
+    }
+
+    running = true;
+    startButton.textContent = "PAUSE";
+    message.textContent = "Drag your paddle to play!";
+    update();
+}
+
+function pauseGame() {
+    running = false;
+    cancelAnimationFrame(animationId);
+    startButton.textContent = "RESUME";
+    message.textContent = "Game paused.";
+}
+
+startButton.addEventListener("click", () => {
+    if (running) {
+        pauseGame();
+    } else {
+        startGame();
+    }
+});
+
+// Touch and mouse paddle control
+let activePointer = null;
+
+canvas.addEventListener("pointerdown", (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * W / rect.width;
+
+    activePointer = event.pointerId;
+    canvas.setPointerCapture(event.pointerId);
+    movePaddle(event, x);
+});
+
+canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== activePointer) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * W / rect.width;
+
+    movePaddle(event, x);
+});
+
+function movePaddle(event, x) {
+    const rect = canvas.getBoundingClientRect();
+    const y = (event.clientY - rect.top) * H / rect.height;
+
+    if (x < W / 2) {
+        leftY = Math.max(0, Math.min(H - paddleHeight, y - paddleHeight / 2));
+    } else {
+        rightY = Math.max(0, Math.min(H - paddleHeight, y - paddleHeight / 2));
+    }
+
+    draw();
+}
+
+canvas.addEventListener("pointerup", (event) => {
+    if (event.pointerId === activePointer) activePointer = null;
+});
+
+canvas.addEventListener("pointercancel", () => {
+    activePointer = null;
+});
+
+draw();
+</script>
+
+</body>
+</html>
